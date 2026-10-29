@@ -178,8 +178,23 @@ abbrev R (N : ℕ) := EuclideanSpace ℝ (Fin N)
 def InGeneralPosition {N : ℕ} {m : ℕ} (f : Fin m → R N) :=
   ∀ s : Set (Fin m), s.ncard ≤ N + 1 → AffineIndepOn ℝ f s
 
+lemma injectiveOfInGeneralPosition
+  {N : ℕ} {m : ℕ} {f : Fin m → R N} (hN : N ≥ 1) (hf : InGeneralPosition f) :
+  f.Injective := by
+    intro a b hab
+    unfold InGeneralPosition at hf
+    let sab : Set (Fin m) := {a, b}
+    have : sab.ncard ≤ N + 1 := by
+      calc
+        sab.ncard = sab.toFinset.card := by exact Set.ncard_eq_toFinset_card' sab
+        _ ≤ 2 := by simp only [Set.toFinset_card, Fintype.card_ofFinset, Set.toFinset_singleton]; exact Finset.card_le_two (a := a) (b := b)
+        _ ≤ N + 1 := by simp only [Nat.reduceLeDiff, hN]
+    specialize hf sab this
+    have : Set.InjOn f sab := by exact AffineIndepOn.injOn hf
+    apply this (by simp [sab]) (by simp [sab]) hab
+
 lemma perturbationOfPointsGeneralPosition
-  {N : ℕ} {m : ℕ} (f : Fin m → R N) :
+  {N : ℕ} {m : ℕ} (f : Fin m → R N) (hN : N ≥ 1) :
   ∀ δ > 0, ∃ (g : Fin m → R N), InGeneralPosition g ∧ (∀ i : Fin m, dist (f i) (g i) < δ) := by
   intro δ hδ
   induction m with
@@ -212,19 +227,101 @@ lemma perturbationOfPointsGeneralPosition
       calc
         interior (closure (hyp s)) = interior (hyp s : Set (R N)) := by rw [(hyp_closed s).closure_eq]
         _ = ∅ := by exact hyp_no_interior s hs
-    have h : interior (⋃ s : { s : Set (Fin m) // s.ncard ≤ N }, hyp s.1 : Set (R N)) = ∅ := by
+    let hyp_union : Set (R N) := ⋃ s : { s : Set (Fin m) // s.ncard ≤ N }, hyp s.1
+    have h : interior hyp_union = ∅ := by
       apply interior_iUnion_of_isClosed
       · intro i
         apply hyp_closed i
       · intro i
         apply hyp_nowhere_dense i i.2
-    have h' : Dense ((⋃ s : { s : Set (Fin m) // s.ncard ≤ N }, hyp s.1 : Set (R N))ᶜ) := interior_eq_empty_iff_dense_compl.mp h
-    have : (ball (f ⟨m, by lia⟩) δ ∩ (⋃ s : { s : Set (Fin m) // s.ncard ≤ N }, hyp s.1 : Set (R N))ᶜ).Nonempty := Dense.inter_open_nonempty h' _ isOpen_ball (nonempty_ball.mpr hδ)
+    have h' : Dense hyp_unionᶜ := interior_eq_empty_iff_dense_compl.mp h
+    have : (ball (f ⟨m, by lia⟩) δ ∩ hyp_unionᶜ).Nonempty := Dense.inter_open_nonempty h' _ isOpen_ball (nonempty_ball.mpr hδ)
     obtain ⟨x, ⟨hx1, hx2⟩⟩ := this
     let k : Fin (m + 1) → R N := fun i ↦ if h : i < m then g ⟨i, by lia⟩ else x
     use k
+    have hkInj : k.Injective := by
+      intro a b hab
+      unfold k at hab
+      by_cases! h : (a < m) ∧ (b < m)
+      · simp only [h, ↓reduceDIte] at hab
+        have : g.Injective := injectiveOfInGeneralPosition hN hg1
+        specialize this hab
+        grind
+      · by_cases! h' : a < m
+        · have : ¬b < m := by exact Nat.not_lt.mpr (h h')
+          simp only [h', ↓reduceDIte, this] at hab
+          by_contra!
+          have hx : x ∈ hyp_union := by
+            use hyp ({⟨a, by lia⟩} : Set (Fin m))
+            unfold hyp
+            constructor
+            · simp only [Set.image_singleton, Set.mem_range, Subtype.exists, exists_prop]
+              use ({⟨a, by lia⟩} : Set (Fin m))
+              constructor
+              · simp only [Set.ncard_singleton, hN]
+              simp only [Set.image_singleton, AffineSubspace.affineSpan_singleton,
+                AffineSubspace.coe_singleton]
+            simp [hab]
+          exact (iff_false_intro hx2).mp hx
+        · have : a = m := by lia
+          by_cases! h'' : b < m
+          · have : ¬a < m := by exact Nat.not_lt.mpr h'
+            simp only [this, ↓reduceDIte, h''] at hab
+            by_contra!
+            have hx : x ∈ hyp_union := by
+              use hyp ({⟨b, by lia⟩} : Set (Fin m))
+              unfold hyp
+              constructor
+              · simp only [Set.image_singleton, Set.mem_range, Subtype.exists, exists_prop]
+                use ({⟨b, by lia⟩} : Set (Fin m))
+                constructor
+                · simp only [Set.ncard_singleton, hN]
+                simp only [Set.image_singleton, AffineSubspace.affineSpan_singleton,
+                  AffineSubspace.coe_singleton]
+              simp [hab]
+            exact (iff_false_intro hx2).mp hx
+          · have h' : b = m := by lia
+            grind
     constructor
-    · sorry
+    · unfold InGeneralPosition
+      intro s hs
+      let s' := { x : Fin m | ⟨x, by lia⟩ ∈ s }
+      let i : Fin m → Fin (m + 1) := fun x ↦ ⟨x, by lia⟩
+      have h₁: Function.Injective i := by exact StrictMono.injective fun ⦃a b⦄ a_1 ↦ a_1
+      have : s'.ncard ≤ N + 1 := by
+        calc
+          s'.ncard ≤ s.ncard := by exact Set.ncard_le_ncard_of_injOn i (by grind) (by exact
+            h₁.injOn)
+          _ ≤ N + 1 := hs
+      by_cases h' : ∀ x ∈ s, x < (⟨m, by lia⟩ : Fin (m + 1))
+      · unfold InGeneralPosition at hg1
+        specialize hg1 s' this
+        rw [affineIndepOn_iff_image (Function.Injective.injOn hkInj)]
+        have : k '' s = g '' s' := by
+          ext a
+          constructor
+          · intro ha
+            obtain ⟨b, ⟨hb1, hb2⟩⟩ := ha
+            use ⟨b, h' b hb1⟩
+            constructor
+            · exact Set.mem_ofPred.mpr hb1
+            · unfold k at hb2
+              have : b < m := by exact Nat.lt_of_succ_le (h' b hb1)
+              simp only [this, ↓reduceDIte] at hb2
+              exact hb2
+          · intro ha
+            obtain ⟨b, ⟨hb1, hb2⟩⟩ := ha
+            use ⟨b, by lia⟩
+            constructor
+            · exact Set.mem_of_subset_of_mem (fun ⦃a⦄ a_1 ↦ a_1) hb1
+            · unfold k
+              simp [hb2]
+        rw [this]
+        apply AffineIndepOn.id_image
+        exact hg1
+      · unfold AffineIndepOn
+        -- apply AffineIndependent.affineIndependent_update_of_notMem_affineSpan
+        sorry
     · intro i
       by_cases h : i < m
       · unfold k
