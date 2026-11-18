@@ -293,7 +293,7 @@ lemma perturbationOfPointsGeneralPosition
           s'.ncard ≤ s.ncard := by exact Set.ncard_le_ncard_of_injOn i (by grind) (by exact
             h₁.injOn)
           _ ≤ N + 1 := hs
-      by_cases h' : ∀ x ∈ s, x < (⟨m, by lia⟩ : Fin (m + 1))
+      by_cases! h' : ∀ x ∈ s, x < (⟨m, by lia⟩ : Fin (m + 1))
       · unfold InGeneralPosition at hg1
         specialize hg1 s' this
         rw [affineIndepOn_iff_image (Function.Injective.injOn hkInj)]
@@ -320,8 +320,14 @@ lemma perturbationOfPointsGeneralPosition
         apply AffineIndepOn.id_image
         exact hg1
       · unfold AffineIndepOn
-        -- apply AffineIndependent.affineIndependent_update_of_notMem_affineSpan
-        sorry
+        have : ⟨m, by lia⟩ ∈ s := by
+          obtain ⟨x, ⟨hx1, hx2⟩⟩ := h'
+          have : x = ⟨m, by lia⟩ := by lia
+          rw [← this]
+          exact hx1
+        apply AffineIndependent.affineIndependent_of_notMem_span (i := ⟨⟨m, by lia⟩, this⟩)
+        · sorry
+        · sorry
     · intro i
       by_cases h : i < m
       · unfold k
