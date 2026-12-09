@@ -320,14 +320,89 @@ lemma perturbationOfPointsGeneralPosition
         apply AffineIndepOn.id_image
         exact hg1
       · unfold AffineIndepOn
-        have : ⟨m, by lia⟩ ∈ s := by
+        have hmins : ⟨m, by lia⟩ ∈ s := by
           obtain ⟨x, ⟨hx1, hx2⟩⟩ := h'
           have : x = ⟨m, by lia⟩ := by lia
           rw [← this]
           exact hx1
-        apply AffineIndependent.affineIndependent_of_notMem_span (i := ⟨⟨m, by lia⟩, this⟩)
-        · sorry
-        · sorry
+        have hmlemplusone (a : Fin m) : a < m + 1 := by lia
+        have hcard : {a : Fin m | ⟨a, hmlemplusone a⟩ ∈ s}.ncard ≤ N := by
+          have herase : (fun x ↦ ⟨x, by lia⟩) '' {a : Fin m | ⟨a, by lia⟩ ∈ s} = s \ { ⟨m, by lia⟩ } := by
+            ext z
+            constructor
+            · intro hz
+              simp only [Set.mem_sdiff, Set.mem_singleton_iff]
+              simp only [Set.mem_image, Set.mem_ofPred_eq] at hz
+              obtain ⟨a, ⟨ha1, ha2⟩⟩ := hz
+              rw [← ha2]
+              exact ⟨ha1, by lia⟩
+            · intro hz
+              simp only [Set.mem_image, Set.mem_ofPred_eq]
+              simp only [Set.mem_sdiff, Set.mem_singleton_iff] at hz
+              use ⟨z, by lia⟩
+              exact ⟨hz.1, by simp⟩
+          have hcardeq : ((fun x ↦ (⟨x.val, by lia⟩ : Fin (m + 1))) '' {a : Fin m | ⟨a, by lia⟩ ∈ s}).ncard = {a : Fin m | ⟨a, by lia⟩ ∈ s}.ncard := by
+            apply Set.ncard_image_of_injective
+            unfold Function.Injective
+            intro a₁ a₂ has
+            simp only [Fin.mk.injEq] at has
+            ext
+            exact has
+          rw [← hcardeq, herase]
+          rw [Set.ncard_sdiff_singleton_of_mem hmins]
+          lia
+        apply AffineIndependent.affineIndependent_of_notMem_span (i := ⟨⟨m, by lia⟩, hmins⟩)
+        · unfold InGeneralPosition at hg1
+          have := hg1 { x | ⟨x.val, hmlemplusone x⟩ ∈ s } (by lia)
+          rw [← affineIndepOn_univ_iff, affineIndepOn_iff_image (by
+            refine Set.injOn_univ.mpr ?_
+            apply hkInj.comp
+            apply Subtype.val_injective.comp
+            exact Subtype.val_injective)]
+          apply AffineIndepOn.id_image at this
+          have : (g '' {x | ⟨↑x, hmlemplusone x⟩ ∈ s}) = ((fun x ↦ k ↑↑x) '' (Set.univ : Set { y : s // y ≠ ⟨⟨m, by lia⟩, hmins⟩ })) := by
+            ext z
+            constructor
+            · intro hz
+              unfold k
+              simp only [Set.mem_image, Set.mem_ofPred_eq, ne_eq, Set.image_univ, Set.mem_range,
+                Subtype.exists, Subtype.mk.injEq] at hz ⊢
+              obtain ⟨a, ⟨ha1, ha2⟩⟩ := hz
+              use ⟨a.val, by lia⟩
+              grind
+            · intro hz
+              unfold k at hz
+              simp only [ne_eq, Set.image_univ, Set.mem_range, Subtype.exists, Subtype.mk.injEq,
+                Set.mem_image, Set.mem_ofPred_eq] at hz ⊢
+              obtain ⟨a, ⟨h1, ⟨h2, h3⟩⟩⟩ := hz
+              use ⟨a.val, by lia⟩
+              grind
+          rwa [← this]
+        · have h : (fun x ↦ k x.val) '' {x : s | x ≠ ⟨⟨m, by lia⟩, hmins⟩} = g '' ({x | ⟨x.val, by lia⟩ ∈ s } : Set (Fin m)) := by
+            ext y
+            simp only [ne_eq, Set.mem_image, Set.mem_ofPred_eq, Subtype.exists, Subtype.mk.injEq,
+              exists_and_left, k]
+            constructor
+            · intro hy
+              obtain ⟨a, ⟨ha1, ⟨b, hb⟩⟩⟩ := hy
+              use ⟨a, by lia⟩
+              constructor
+              · simp only [Fin.eta, b]
+              rw [← hb]
+              simp [show a < m by lia]
+            · intro hy
+              obtain ⟨a, ⟨ha1, ha2⟩⟩ := hy
+              use ⟨a.val, by lia⟩
+              exact ⟨by lia, ⟨ha1, by simp [ha2]⟩⟩
+          simp only [k, ne_eq, lt_self_iff_false, ↓reduceDIte]
+          rw [h]
+          by_contra hx
+          apply hx2
+          unfold hyp_union
+          rw [@Set.mem_iUnion]
+          use ⟨{a | ⟨a, by lia⟩ ∈ s}, hcard⟩
+          unfold hyp
+          simp [hx]
     · intro i
       by_cases h : i < m
       · unfold k
